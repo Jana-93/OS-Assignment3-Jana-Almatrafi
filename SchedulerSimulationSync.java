@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.Random;
-
+import java.util.concurrent.Semaphore;
 // TODO (Feature 1 and Feature 2): import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantLock;
 // TODO (Feature 3):               import java.util.concurrent.Semaphore;
@@ -64,42 +64,76 @@ class SharedStats {
 
     // TODO Feature 2: declare the lock(s) protecting the three shared variables above here.
     // Think about it: ONE lock for the three variables, or ONE lock PER variable? (you must justify it in MY_WORK.md)
+    // Locks protecting the shared statistics
+private static final ReentrantLock contextSwitchLock = new ReentrantLock();
+private static final ReentrantLock completedProcessLock = new ReentrantLock();
+private static final ReentrantLock serviceTimeLock = new ReentrantLock(); 
 
     public static void incrementContextSwitch() {
         // TODO Feature 2: protect this critical section
+          contextSwitchLock.lock();
+    try {
         int tmp = contextSwitchCount;       // 1) read
         RaceWindow.pause();                 //    <- another thread can read the SAME value here
-        contextSwitchCount = tmp + 1;       // 2) write  (one increment is lost if someone else did the same)
+        contextSwitchCount = tmp + 1; 
+         } finally {
+        contextSwitchLock.unlock();
+    }      // 2) write  (one increment is lost if someone else did the same)
     }
 
     public static void incrementCompletedProcess() {
         // TODO Feature 2: protect this critical section
+        completedProcessLock.lock();
+    try {
         int tmp = completedProcessCount;
         RaceWindow.pause();
         completedProcessCount = tmp + 1;
+    } finally {
+        completedProcessLock.unlock();
+    }
     }
 
     public static void addServiceTime(int ms) {
         // TODO Feature 2: protect this critical section
+        serviceTimeLock.lock();
+    try {
         long tmp = totalServiceTime;
         RaceWindow.pause();
         totalServiceTime = tmp + ms;
+    } finally {
+        serviceTimeLock.unlock();
+    }
     }
 
     // Readers must also be protected (a read in the middle of an update is not safe either)
     public static int getCompletedProcessCount() {
         // TODO Feature 2: protect this read
+        completedProcessLock.lock();
+    try {
         return completedProcessCount;
+    } finally {
+        completedProcessLock.unlock();
+    }
     }
 
     public static int getContextSwitchCount() {
         // TODO Feature 2: protect this read
+        contextSwitchLock.lock();
+    try {
         return contextSwitchCount;
+    } finally {
+        contextSwitchLock.unlock();
+    }
     }
 
     public static long getTotalServiceTime() {
         // TODO Feature 2: protect this read
+        serviceTimeLock.lock();
+    try {
         return totalServiceTime;
+    } finally {
+        serviceTimeLock.unlock();
+    }
     }
 }
 
